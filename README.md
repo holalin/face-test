@@ -1,63 +1,62 @@
+# DINOv3 Facial Expression Recognition
 
+A lightweight, real-time 7-class facial expression recognition prototype using frozen **DINOv3 (ViT-S/16)** visual representations and a **logistic regression** linear probe, evaluated on **RAF-DB** and deployed with real-time webcam inference.
 
-## 项目概述
+## Overview
 
-这是一个基于DINOv3视觉模型的面部情绪识别系统。项目使用深度学习方法，结合传统计算机视觉技术，实现了从数据采集到实时情绪识别的完整流程。
+- **Backbone**: Pretrained DINOv3 ViT-S/16 (`hidden_size=384`, 12 layers, 4 register tokens, frozen during training). Global image representation is extracted from the CLS token (`last_hidden_state[:, 0, :]`).
+- **Classifier**: Multinomial Logistic Regression (`scikit-learn`, `max_iter=1000`) trained on extracted 384-dim features.
+- **Real-time Inference**: OpenCV webcam pipeline with Haar cascade face detection and **10-frame moving-average probability smoothing** to stabilize predictions.
+- **Personal Data Collection**: Interactive webcam capture script (`collect_personal_dataset.py`) for collecting labeled facial crops (classes 1–7).
 
-## 项目主要功能
+## Evaluation Results (RAF-DB)
 
-### 1. **数据采集模块**
-- `collect_personal_dataset.py` - 摄像头实时数据采集工具
-  - 按1-7键选择情绪标签（1:惊讶, 2:恐惧, 3:厌恶, 4:开心, 5:伤心, 6:愤怒, 7:平淡）
-  - 使用Haar级联分类器检测人脸
-  - 实时显示采集状态，按C或空格键拍照保存
-  - 数据保存在 `dataset_personal/train/` 文件夹下，按标签分目录
+Evaluated on the standard RAF-DB split (**12,271** training / **3,068** test images across 7 basic expressions):
 
-### 2. **特征提取模块**
-- `dinov3_features.py` - 使用DINOv3模型提取图像特征
-  - 加载本地DINOv3模型（384维小模型）
-  - 从数据集图像中提取CLS token特征
-  - 生成特征矩阵并保存为 `.npy` 文件
-  - 支持训练集和测试集的特征提取
+- **Training Accuracy**: 82.3%
+- **Test Accuracy**: **76.8%**
+- **Macro-F1**: 0.662 | **Weighted-F1**: 0.764
 
-### 3. **分类器训练模块**
-- `test1.py` - 训练情绪分类器
-  - 使用逻辑回归（LogisticRegression）作为分类器
-  - 加载提取的特征和标签进行训练
-  - 保存训练好的分类器为 `emotion_classifier.pkl`
+| ID | Emotion  | Train Samples | Test Samples | Precision | Recall | F1-score |
+|----|----------|---------------|--------------|-----------|--------|----------|
+| 1  | Surprise | 1,290         | 329          | 0.735     | 0.723  | 0.729    |
+| 2  | Fear     | 281           | 74           | 0.574     | 0.473  | 0.519    |
+| 3  | Disgust  | 717           | 160          | 0.474     | 0.344  | 0.399    |
+| 4  | Happy    | 4,772         | 1,185        | 0.880     | 0.905  | 0.893    |
+| 5  | Sad      | 1,982         | 478          | 0.694     | 0.707  | 0.701    |
+| 6  | Angry    | 705           | 162          | 0.629     | 0.679  | 0.653    |
+| 7  | Neutral  | 2,524         | 680          | 0.738     | 0.744  | 0.741    |
 
-### 4. **实时预测模块**
-- `predict.py` - 实时情绪识别
-  - 打开摄像头进行实时人脸检测和情绪识别
-  - 使用DINOv3提取特征 + 预训练分类器进行预测
-  - 显示各情绪类别的概率分布
-  - 添加平滑处理（10帧历史平均）提高稳定性
+*Observation*: Performance is highest on Happy (0.893 F1) and lowest on minority/subtle classes such as Disgust (0.399 F1) and Fear (0.519 F1), reflecting severe class imbalance in RAF-DB and the inherent ambiguity of facial expressions alone.
 
-### 5. **模型文件**
-- `model/` 目录包含DINOv3预训练模型
-  - config.json - 模型配置（ViT架构，384 hidden size，12层）
-  - model.safetensors - 模型权重
-  - preprocessor_config.json - 图像预处理配置
+## Repository Structure
 
-## 项目特点
+```text
+newff/
+├── dinov3_features.py           # Extract 384-dim DINOv3 CLS features to .npy
+├── test1.py                     # Train and evaluate Logistic Regression classifier
+├── predict.py                   # Real-time webcam recognition with 10-frame smoothing
+├── collect_personal_dataset.py  # Webcam tool for collecting custom facial crops
+├── emotion_classifier.pkl       # Trained linear classifier on RAF-DB features
+└── environment.txt              # Conda/pip dependency list
+```
 
-1. **端到端解决方案**：从数据采集到实时识别完整流程
-2. **轻量化设计**：使用DINOv3小模型（384维），适合实时应用
-3. **用户友好界面**：提供直观的摄像头界面和操作提示
-4. **模块化结构**：各功能模块分离，便于维护和扩展
-5. **实时处理**：结合Haar级联分类器进行快速人脸检测
+## Quick Start
 
-## 数据组织
-
-- `dataset_personal/train/` - 训练数据，按1-7子目录分类
-- `features_train.npy`, `labels_train.npy` - 提取的训练特征和标签
-- `features_test.npy`, `labels_test.npy` - 测试数据（如果存在）
-
-## 技术栈
-
-- **计算机视觉**：OpenCV, Haar级联分类器
-- **深度学习**：PyTorch, Transformers库, DINOv3模型
-- **机器学习**：Scikit-learn, 逻辑回归
-- **数据处理**：NumPy, PIL
-
-这个项目适合用于个人情绪识别应用、人机交互研究或作为更复杂情绪分析系统的基础组件。
+1. **Install dependencies** (Python 3.10, PyTorch, Transformers >= 4.56, scikit-learn, OpenCV):
+   ```bash
+   pip install torch transformers scikit-learn opencv-python pillow numpy joblib
+   ```
+2. **Prepare local DINOv3 weights** in `newff/model/` (`config.json`, `model.safetensors`, `preprocessor_config.json`).
+3. **Extract features** (optional — pre-extracted RAF-DB `.npy` features are included):
+   ```bash
+   python newff/dinov3_features.py
+   ```
+4. **Train and evaluate classifier**:
+   ```bash
+   python newff/test1.py
+   ```
+5. **Run real-time webcam inference** (press `q` to quit):
+   ```bash
+   python newff/predict.py
+   ```
